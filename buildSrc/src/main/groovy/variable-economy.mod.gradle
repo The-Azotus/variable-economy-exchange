@@ -78,12 +78,8 @@ repositories {
         forRepository { maven { url = 'https://api.modrinth.com/maven' } }
         filter { includeGroup 'maven.modrinth' }
     }
-    // The released Variable Economy mods an add-on builds against (see economyMod below)
-    exclusiveContent {
-        forRepository { maven { url = 'https://cursemaven.com' } }
-        filter { includeGroup 'curse.maven' }
-    }
-    // ...or the ones `gradlew publishToMavenLocal` published from their repositories
+    // The Variable Economy mods an add-on builds against, as `gradlew publishToMavenLocal` published them from their
+    // repositories (see economyMod below)
     mavenLocal {
         content { includeGroup mod_group_id }
     }
@@ -126,27 +122,32 @@ ext.runWith = { String mod ->
 }
 
 /**
- * Another Variable Economy mod this one builds against (`core`, or `market` for contracts), at `<name>_version` from
- * gradle.properties. `<name>_source` says where it comes from: `curseforge`, the released jar through CurseMaven
- * (`<name>_curseforge_slug`, `_project` and `_file`), or `local`, `variableeconomy:<name>:<version>` as
- * `gradlew publishToMavenLocal` publishes it from that mod's repository. `-P<name>_source=local` overrides it.
+ * Another Variable Economy mod this one builds against (`core`, or `market` for contracts): `variableeconomy:<name>:
+ * <name>_version` from the local Maven, as `gradlew publishToMavenLocal` publishes it from that mod's repository. Inside
+ * the workspace, its settings.gradle puts the repository's project in its place, so nothing needs publishing there; a
+ * standalone build stops here, saying what to do, when the jar isn't published.
  */
 ext.economyMod = { String name ->
-    String source = findProperty("${name}_source") ?: 'curseforge'
     String modVersion = property("${name}_version")
-    if (source == 'local') {
-        return "${mod_group_id}:${name}:${modVersion}".toString()
+    String coordinates = "${mod_group_id}:${name}:${modVersion}".toString()
+    if (gradle.parent == null) {
+        File localMaven = file(System.getProperty('maven.repo.local') ?: "${System.getProperty('user.home')}/.m2/repository")
+        File settingsXml = new File(System.getProperty('user.home'), '.m2/settings.xml')
+        if (!System.getProperty('maven.repo.local') && settingsXml.isFile()) {
+            def configured = (settingsXml.text =~ /<localRepository>\s*([^<]+?)\s*<\/localRepository>/)
+            if (configured.find()) {
+                localMaven = file(configured.group(1))
+            }
+        }
+        File jar = new File(localMaven, "${mod_group_id.replace('.', '/')}/${name}/${modVersion}/${name}-${modVersion}.jar")
+        if (!jar.isFile()) {
+            throw new GradleException("${coordinates} isn't in your local Maven (${localMaven}). This mod builds " +
+                    "against ${name} ${modVersion}: clone https://github.com/The-Azotus/variable-economy-${name}, " +
+                    "check out v${modVersion} (or the branch you want) and run `gradlew publishToMavenLocal` there, " +
+                    "then build this again.")
+        }
     }
-    if (source != 'curseforge') {
-        throw new GradleException("-P${name}_source=${source}: use curseforge or local")
-    }
-    String file = findProperty("${name}_curseforge_file") ?: ''
-    String projectId = findProperty("${name}_curseforge_project") ?: ''
-    if (!file || !projectId) {
-        throw new GradleException("${name} isn't on CurseForge yet (${name}_curseforge_project and _file are empty): " +
-                "run `gradlew publishToMavenLocal` in variable-economy-${name}, then build this with -P${name}_source=local")
-    }
-    "curse.maven:${property("${name}_curseforge_slug")}-${projectId}:${file}".toString()
+    coordinates
 }
 
 // The GameTests: their own source set (src/gametest), never in the released jar. The mod is made of both source sets,

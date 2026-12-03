@@ -10,10 +10,7 @@ Java 21 and NeoForge 21.1 for Minecraft 1.21.1. Gradle's toolchain finds Java 21
 
 The build is in `buildSrc`'s convention plugin, `variable-economy.mod` (`buildSrc/src/main/groovy/variable-economy.mod.gradle`): NeoForge, Parchment, the repositories, the optional mods, `mods.toml`, the GameTests, `checkModuleBoundaries`, the javadoc and the publication. Each Variable Economy mod's repository holds the same file. `gradle.properties` says which mod this is (`module`, `mod_id`, `mod_name`, `mod_version`) and which core it builds against. `src/main/templates/META-INF/neoforge.mods.toml` is filled in from it, requiring core from `core_version` up to the next minor version, loaded first.
 
-**Core.** The exchange builds against core, which `gradle.properties` names:
-
-- `core_source=curseforge` (the default) uses the released core that `core_curseforge_project` and `core_curseforge_file` name, through [CurseMaven](https://www.cursemaven.com/): for example, core 0.6.3 is `curse.maven:variable-economy-1818087:9777943`.
-- `core_source=local` uses `variableeconomy:core:<core_version>` from your local Maven instead, for building against a core that isn't released: clone [variable-economy-core](https://github.com/The-Azotus/variable-economy-core), check out what you want, and run `gradlew publishToMavenLocal` there first. `-Pcore_source=local` sets it for one build.
+**Core.** The exchange builds against `variableeconomy:core:<core_version>` (named in `gradle.properties`) from your local Maven. Clone [variable-economy-core](https://github.com/The-Azotus/variable-economy-core), check out that version (or the branch you want to build against), and run `gradlew publishToMavenLocal` there first; until then, the build stops and says what to do.
 
 The main code compiles against core (`compileOnly`); the GameTests get it as an implementation dependency, and the dev runs load it.
 
